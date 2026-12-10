@@ -1,0 +1,116 @@
+################################################################################
+# MediaMTX Configuration - Company CCTV Gateway
+# - Private Control API (port 9997) is never exposed outside Docker network.
+# - All client WebRTC/HLS playback requests are authenticated via Backend HTTP
+#   webhook using short-lived signed camera session JWTs.
+# - RTSP ingestion pulls from Hikvision NVRs over private VPN/LAN tunnels.
+################################################################################
+
+logLevel: info
+logDestinations: [stdout]
+
+# Authentication via Backend API
+authMethod: http
+authHTTPAddress: http://backend:4000/api/internal/mediamtx/auth
+authHTTPExclude:
+  - action: publish
+    ip: 127.0.0.1/32
+
+# Keep MediaMTX administration API strictly internal
+api: yes
+apiAddress: 0.0.0.0:9997
+
+# RTSP server (internal only)
+rtsp: yes
+rtspAddress: :8554
+protocols: [tcp]
+
+# WebRTC (primary low-latency browser playback)
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+webrtcIPsFromInterfaces: yes
+
+# HLS (optional fallback)
+hls: yes
+hlsAddress: :8888
+hlsVariant: lowLatency
+hlsSegmentCount: 4
+hlsSegmentDuration: 1s
+
+# Path definitions for 5 properties x 2 cameras = 10 streams.
+# Credentials & hosts are injected via environment variables from .env.
+# Hikvision NVR RTSP format:
+#   rtsp://<user>:<pass>@<nvr_ip>:<port>/Streaming/Channels/<channel><01=main|02=sub>
+# Using sub-stream (02) by default for smooth multi-camera browser viewing.
+paths:
+  prop1-cam1:
+    source: rtsp://${NVR_01_USER}:${NVR_01_PASS}@${NVR_01_HOST}:554/Streaming/Channels/102
+    rtspTransport: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 30s
+
+  prop1-cam2:
+    source: rtsp://${NVR_01_USER}:${NVR_01_PASS}@${NVR_01_HOST}:554/Streaming/Channels/202
+    rtspTransport: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 30s
+
+  prop2-cam1:
+    source: rtsp://${NVR_02_USER}:${NVR_02_PASS}@${NVR_02_HOST}:554/Streaming/Channels/102
+    rtspTransport: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 30s
+
+  prop2-cam2:
+    source: rtsp://${NVR_02_USER}:${NVR_02_PASS}@${NVR_02_HOST}:554/Streaming/Channels/202
+    rtspTransport: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 30s
+
+  prop3-cam1:
+    source: rtsp://${NVR_03_USER}:${NVR_03_PASS}@${NVR_03_HOST}:554/Streaming/Channels/102
+    rtspTransport: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 30s
+
+  prop3-cam2:
+    source: rtsp://${NVR_03_USER}:${NVR_03_PASS}@${NVR_03_HOST}:554/Streaming/Channels/202
+    rtspTransport: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 30s
+
+  prop4-cam1:
+    source: rtsp://${NVR_04_USER}:${NVR_04_PASS}@${NVR_04_HOST}:554/Streaming/Channels/102
+    rtspTransport: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 30s
+
+  prop4-cam2:
+    source: rtsp://${NVR_04_USER}:${NVR_04_PASS}@${NVR_04_HOST}:554/Streaming/Channels/202
+    rtspTransport: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 30s
+
+  prop5-cam1:
+    source: rtsp://${NVR_05_USER}:${NVR_05_PASS}@${NVR_05_HOST}:554/Streaming/Channels/102
+    rtspTransport: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 30s
+
+  prop5-cam2:
+    source: rtsp://${NVR_05_USER}:${NVR_05_PASS}@${NVR_05_HOST}:554/Streaming/Channels/202
+    rtspTransport: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 30s

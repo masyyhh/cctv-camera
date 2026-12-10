@@ -1,0 +1,98 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cctv-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cctv_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-company_cctv}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cctv_app} -d ${POSTGRES_DB:-company_cctv}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cctv_internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cctv-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4000
+      DATABASE_URL: ${DATABASE_URL}
+    ports:
+      - "127.0.0.1:4000:4000"
+    networks:
+      - cctv_internal
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_AZURE_CLIENT_ID: ${VITE_AZURE_CLIENT_ID}
+        VITE_AZURE_TENANT_ID: ${VITE_AZURE_TENANT_ID}
+        VITE_AZURE_REDIRECT_URI: ${VITE_AZURE_REDIRECT_URI}
+        VITE_AZURE_API_SCOPE: ${VITE_AZURE_API_SCOPE}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+        VITE_STREAM_BASE_URL: ${VITE_STREAM_BASE_URL:-/stream}
+    container_name: cctv-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - cctv_internal
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.9.3
+    container_name: cctv-mediamtx
+    restart: unless-stopped
+    depends_on:
+      - backend
+    volumes:
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+    env_file:
+      - .env
+    ports:
+      # WebRTC ICE UDP/TCP ports for media transport (reverse-proxied for signaling)
+      - "8189:8189/udp"
+      - "8189:8189/tcp"
+    # Note: MediaMTX API (9997) and RTSP (8554) remain private on cctv_internal network
+    networks:
+      - cctv_internal
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: cctv-nginx
+    restart: unless-stopped
+    depends_on:
+      - frontend
+      - backend
+      - mediamtx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    networks:
+      - cctv_internal
+
+volumes:
+  postgres_data:
+
+networks:
+  cctv_internal:
+    driver: bridge
